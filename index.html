@@ -3533,12 +3533,16 @@ function roster(ctx) {
     supervisors: Array.isArray(t.supervisors) ? t.supervisors : [],
   }));
 
-  // هيئة التوجيه من الحسابات نفسها (مش من ملف ثابت)
-  const staff = store.users()
-    .filter((u) => u.active !== false && ['supervisor', 'guidance'].includes(u.role))
-    .map((u) => ({
-      name: u.full_name || u.email || '',
-      role: ROLE_LABELS[u.role] || u.role,
+  // هيئة التوجيه من بيانات الكادر نفسها (أسماء «يتابع» في وثائق المدرسين) + حسابات التوجيه
+  const supCount = new Map();
+  teachers.forEach((t) => t.supervisors.forEach((n) => supCount.set(n, (supCount.get(n) || 0) + 1)));
+  const staff = [...supCount.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ar'))
+    .map(([name, n]) => ({ name, role: 'هيئة التوجيه', admin: 'يتابع', school: `${num(n)} مدرس` }));
+  store.users()
+    .filter((u) => u.active !== false && ['supervisor', 'guidance'].includes(u.role) && u.full_name && !supCount.has(u.full_name))
+    .forEach((u) => staff.push({
+      name: u.full_name, role: ROLE_LABELS[u.role] || u.role,
       admin: adminName(u.administration_id) || 'كل الإدارات',
       school: u.school_name || 'مكتب التوجيه الفني',
     }));
@@ -3561,13 +3565,13 @@ function roster(ctx) {
   });
   const list = [...groups.values()].sort((a, b) => a.admin.localeCompare(b.admin, 'ar') || a.school.localeCompare(b.school, 'ar'));
 
-  const title = specFilter || 'الكادر';
+  const title = specFilter ? `كادر ${specFilter}` : 'كادر التخصص';
 
   const html = `
   <div class="page-head no-print">
     <div class="grow">
       <div class="crumb"><a href="#/">الرئيسية</a> / كادر التخصص</div>
-      <h1>كادر ${esc(title)}</h1>
+      <h1>${esc(title)}</h1>
       <p class="muted">${esc(SOURCE_LINE)}</p>
     </div>
     <div class="btn-row"><button class="btn" id="btn-print">طباعة / PDF</button></div>
